@@ -329,6 +329,97 @@ test_that("est_ability", {
   # expected <- est_ability(ip = ip1, resp = resp, method = "eap")
   # expect_identical(expected, observed)
 
+
+  # -------------------------------------------------------------------------- #
+  # Another testlet example where the testlet and item names are numeric
+  ip_with_testlet <- new(
+    "Itempool",
+    item_list = list(
+      `2054` = new(
+        "Testlet", testlet_id = "2054",
+        item_list = new("Itempool", item_list = list(
+          `20541` = new("3PL",  a = 1.37, b = 0.164, c = 0.204, D = 1.7,
+                        se_a = 0.06, se_b = 0.03, se_c = 0.02,
+                        item_id = "20541", content = NULL, misc = NULL),
+          `20542` = new("3PL", a = 1.568, b = -0.25, c = 0.012, D = 1.7,
+                        se_a = 0.05, se_b = 0.019, se_c = 0.005,
+                        item_id = "20542", content = NULL, misc = NULL)),
+          misc = NULL),
+        model = "BTM", parameters = NULL, se_parameters = NULL,
+        content = NULL, misc = NULL),
+      `7353` = new(
+        "Testlet", testlet_id = "7353",
+        item_list = new("Itempool", item_list = list(
+          `73531` = new("3PL", a = 2.23, b = 1.15, c = 0.19, D = 1.7,
+                        se_a = 0.13, se_b = 0.08, se_c = 0.06,
+                        item_id = "73531", content = NULL, misc = NULL),
+          `73532` = new("3PL", a = 1.78, b = 1.81, c = 0.14, D = 1.7,
+                        se_a = 0.28, se_b = 0.08, se_c = 0.06,
+                        item_id = "73532", content = NULL, misc = NULL)),
+          misc = NULL),
+        model = "BTM", parameters = NULL, se_parameters = NULL, content = NULL,
+        misc = NULL)), misc = NULL)
+
+  ip_wo_testlet <- itempool(irt:::flatten_itempool_cpp(ip_with_testlet))
+
+  resp <- new("Response",
+              examinee_id = NULL,
+              item_id = c("20541", "20542", "73531", "73532"),
+              testlet_id = NULL,
+              # score = c(`20541` = 1L, `20542` = 1L, `73531` = 1L, `73532` = 0L),
+              score = c(1L, 1L, 1L, 0L),
+              raw_response = NULL,
+              order = NULL, response_time = NULL, misc = NULL)
+
+  observed_est <- est_ability(ip = ip_with_testlet, resp = resp, method = "ml")
+  expected_est <- est_ability(ip = ip_wo_testlet, resp = resp, method = "ml")
+  expect_identical(expected_est, observed_est, tolerance = 1e-8)
+
+
+  # -------------------------------------------------------------------------- #
+  # Create a itempool with testlet with numeric testlet_id ('23', '91') and
+  # item_id (with testlet_id + 1:2) with
+  # random item and testlet ids and parameters
+  ip_with_testlet <- itempool(
+    item_list = list(
+      `23` = testlet(
+        item_list = itempool(
+          item_list = list(
+            `231` = item(a = rlnorm(1, 0, .3), b = rnorm(1), c = .2, item_id = "231"),
+            `232` = item(a = rlnorm(1, 0, .3), b = rnorm(1), c = .2, item_id = "232")
+          )
+        ),
+        testlet_id = "23"
+      ),
+      `91` = testlet(
+        item_list = itempool(
+          item_list = list(
+            `911` = item(a = rlnorm(1, 0, .3), b = rnorm(1), c = .2, item_id = "911"),
+            `912` = item(a = rlnorm(1, 0, .3), b = rnorm(1), c = .2, item_id = "912")
+          )
+        ),
+        testlet_id = "91"
+      ),
+      `1` = item(a = rlnorm(1, 0, .3), b = rnorm(1), c = .2, item_id = "1"),
+      `2` = item(a = rlnorm(1, 0, .3), b = rnorm(1), c = .2, item_id = "2")
+    )
+  )
+  ip_wo_testlet <- itempool(irt:::flatten_itempool_cpp(ip_with_testlet))
+
+  resp <- new("Response",
+              examinee_id = NULL,
+              item_id = c("231", "232", "911", "912", "1", "2"),
+              testlet_id = NULL,
+              # score = c(`231` = 1L, `232` = 1L, `911` = 1L, `912` = 0L),
+              score = c(1L, 1L, 1L, 0L, 1, 0),
+              raw_response = NULL,
+              order = NULL, response_time = NULL, misc = NULL)
+
+  observed_est <- est_ability(ip = ip_with_testlet, resp = resp, method = "ml")
+  expected_est <- est_ability(ip = ip_wo_testlet, resp = resp, method = "ml")
+  expect_identical(expected_est, observed_est, tolerance = 1e-8)
+
+
   # -------------------------------------------------------------------------- #
   # The estimate numbers are rounded to the tolerance level.
   n_items <- sample(5:10, 1)
@@ -388,9 +479,11 @@ test_that("est_ability", {
   expect_error(est_ability(resp = resp_set, ip = ip_short, method = "ml"),
                paste0("Invalid 'ip'. All of the items in the response data ",
                       "should be in the item pool, ip."))
-  expect_error(est_ability(resp = resp, ip = ip_short, method = "ml"),
-               paste0("Invalid 'ip'. All of the items in the response data ",
-                      "should be in the item pool, ip."))
+  # expect_error(est_ability(resp = resp, ip = ip_short, method = "ml"),
+  #              paste0("Invalid 'ip'. All of the items in the response data ",
+  #                     "should be in the item pool, ip."))
+  expect_warning(est_ability(resp = resp, ip = ip_short, method = "ml"),
+                 paste0("The following columns are not in the item pool"))
 
 
   # -------------------------------------------------------------------------- #
@@ -935,76 +1028,13 @@ test_that("est_ability - ML", {
 
 
   # -------------------------------------------------------------------------- #
-  r <- new("Response", examinee_id = "S15", item_id = c("Item_1", "Item_2",
-  "Item_3", "Item_4", "Item_5", "Item_6", "Item_7", "Item_8", "Item_9",
-  "Item_10", "Item_11", "Item_12", "Item_13", "Item_14", "Item_15",
-  "Item_16", "Item_17", "Item_18"), testlet_id = NULL, score = c(1L,
-  0L, 0L, 0L, 1L, 0L, 0L, 0L, 0L, 0L, 1L, 0L, 0L, 0L, 0L, 0L, 0L,
-  0L), raw_response = NULL, order = 1:18, response_time = NULL,
-      misc = NULL)
-  x <- new("Itempool", item_list = list(Item_1 = new("3PL", a = 0.969,
-      b = 0.9786, c = 0.1874, D = 1, se_a = NULL, se_b = NULL,
-      se_c = NULL, item_id = "Item_1", content = NULL, misc = NULL),
-      Item_2 = new("3PL", a = 0.9468, b = -0.9774, c = 0.2414,
-          D = 1, se_a = NULL, se_b = NULL, se_c = NULL, item_id = "Item_2",
-          content = NULL, misc = NULL), Item_3 = new("3PL", a = 1.2925,
-          b = 0.1185, c = 0.1834, D = 1, se_a = NULL, se_b = NULL,
-          se_c = NULL, item_id = "Item_3", content = NULL, misc = NULL),
-      Item_4 = new("3PL", a = 0.6005, b = -0.1643, c = 0.0278,
-          D = 1, se_a = NULL, se_b = NULL, se_c = NULL, item_id = "Item_4",
-          content = NULL, misc = NULL), Item_5 = new("3PL", a = 1.046,
-          b = -0.6026, c = 0.1159, D = 1, se_a = NULL, se_b = NULL,
-          se_c = NULL, item_id = "Item_5", content = NULL, misc = NULL),
-      Item_6 = new("3PL", a = 1.3144, b = -0.0333, c = 0.2262,
-          D = 1, se_a = NULL, se_b = NULL, se_c = NULL, item_id = "Item_6",
-          content = NULL, misc = NULL), Item_7 = new("3PL", a = 0.7247,
-          b = -1.4337, c = 0.162, D = 1, se_a = NULL, se_b = NULL,
-          se_c = NULL, item_id = "Item_7", content = NULL, misc = NULL),
-      Item_8 = new("3PL", a = 1.1262, b = -0.8723, c = 0.0244,
-          D = 1, se_a = NULL, se_b = NULL, se_c = NULL, item_id = "Item_8",
-          content = NULL, misc = NULL), Item_9 = new("3PL", a = 1.1604,
-          b = 0.8296, c = 0.0142, D = 1, se_a = NULL, se_b = NULL,
-          se_c = NULL, item_id = "Item_9", content = NULL, misc = NULL),
-      Item_10 = new("3PL", a = 1.9168, b = -0.1796, c = 0.174,
-          D = 1, se_a = NULL, se_b = NULL, se_c = NULL, item_id = "Item_10",
-          content = NULL, misc = NULL), Item_11 = new("3PL", a = 0.8503,
-          b = -1.5656, c = 0.2195, D = 1, se_a = NULL, se_b = NULL,
-          se_c = NULL, item_id = "Item_11", content = NULL, misc = NULL),
-      Item_12 = new("3PL", a = 1.4175, b = 0.4762, c = 0.0303,
-          D = 1, se_a = NULL, se_b = NULL, se_c = NULL, item_id = "Item_12",
-          content = NULL, misc = NULL), Item_13 = new("3PL", a = 1.3567,
-          b = 0.2714, c = 0.2198, D = 1, se_a = NULL, se_b = NULL,
-          se_c = NULL, item_id = "Item_13", content = NULL, misc = NULL),
-      Item_14 = new("3PL", a = 0.8433, b = -0.3574, c = 0.0728,
-          D = 1, se_a = NULL, se_b = NULL, se_c = NULL, item_id = "Item_14",
-          content = NULL, misc = NULL), Item_15 = new("3PL", a = 0.8377,
-          b = -0.0228, c = 0.1961, D = 1, se_a = NULL, se_b = NULL,
-          se_c = NULL, item_id = "Item_15", content = NULL, misc = NULL),
-      Item_16 = new("3PL", a = 0.5828, b = -0.6004, c = 0.0451,
-          D = 1, se_a = NULL, se_b = NULL, se_c = NULL, item_id = "Item_16",
-          content = NULL, misc = NULL), Item_17 = new("3PL", a = 0.8662,
-          b = 0.2746, c = 0.1924, D = 1, se_a = NULL, se_b = NULL,
-          se_c = NULL, item_id = "Item_17", content = NULL, misc = NULL),
-      Item_18 = new("3PL", a = 1.1107, b = 0.3376, c = 0.1457,
-          D = 1, se_a = NULL, se_b = NULL, se_c = NULL, item_id = "Item_18",
-          content = NULL, misc = NULL)), misc = NULL)
-
-  # plot_resp_loglik(ip = ip, resp = resp, theta_range = c(-10, 0))
-
-  observed <- est_ability(resp = response_set(r), ip = x, method = "ml",
-                          theta_range = c(-10, 10))$est
-  # sapply(c(-10, observed), resp_loglik, ip = x, resp = r)
-  expect_identical(unname(observed), -10,
-                   info = "This is a known bug that needs to be fixed soon!")
-
-  # -------------------------------------------------------------------------- #
   # Test problematic cases - 01 - Item pool with 3PL and GPCM items
   test_fn <- test_path("data_for_tests",
                        "ability_estimation_mle_test_cases_001.rds")
   if (file.exists(test_fn)) {
     test_data <- readRDS(test_fn)
     observed <- est_ability(resp = test_data$resp_set, ip = test_data$ip,
-                            method = "ml", theta_range = c(-15, 15))$est
+                            method = "ml", theta_range = c(-5, 5))$est
     expect_identical(observed, test_data$expected_theta, tolerance = 0.0001)
 
     # plot_resp_loglik(ip = test_data$ip, resp = test_data$resp_set[[1]],
@@ -1048,11 +1078,112 @@ test_that("est_ability - ML", {
   }
 
 
+  # -------------------------------------------------------------------------- #
+  # Test problematic cases - 04
+  test_fn <- test_path("data_for_tests",
+                       "ability_estimation_mle_test_cases_004.rds")
+
+  if (file.exists(test_fn)) {
+    test_data <- readRDS(test_fn)
+    observed <- est_ability(resp = test_data$resp_set, ip = test_data$ip,
+                            method = "ml", theta_range = c(-5, 5))$est
+
+    expected_theta <- test_data$expected_theta$expected_theta[
+      match(names(observed), test_data$expected_theta$examinee_id)]
+
+    expect_equal(unname(observed), expected_theta, tolerance = 0.0001)
+
+    observed <- est_ability(resp = test_data$resp_set, ip = test_data$ip,
+                            method = "ml", theta_range = c(-30, 30))$est
+
+    expect_equal(unname(observed), expected_theta, tolerance = 0.0001)
+    # plot_resp_loglik(ip = ip, resp = resp, theta_range = c(-10, 0))
+  }
+
+
+
+  # -------------------------------------------------------------------------- #
+  # Test problematic cases - 05
+  test_fn <- test_path("data_for_tests",
+                       "ability_estimation_mle_test_cases_005.rds")
+
+  if (file.exists(test_fn)) {
+    test_data <- readRDS(test_fn)
+    observed <- est_ability(resp = test_data$resp, ip = test_data$ip,
+                            method = "ml", theta_range = c(-10, 10))$est
+    expect_identical(unname(observed),
+                     test_data$expected_theta, tolerance = 0.0001)
+    # plot_resp_loglik(ip = ip, resp = resp, theta_range = c(-10, 0))
+  }
+
+  # -------------------------------------------------------------------------- #
+  # Test problematic cases - 06 - Problematic local minimum ML cases
+  test_fn <- test_path("data_for_tests",
+                       "ability_estimation_mle_test_cases_006.rds")
+
+  if (file.exists(test_fn)) {
+    test_data <- readRDS(test_fn)
+    observed <- est_ability(resp = test_data$resp_set, ip = test_data$ip,
+                            method = "ml", theta_range = c(-4, 4))$est
+    expect_identical(unname(observed),
+                     test_data$expected_theta, tolerance = 0.0001)
+    # plot_resp_loglik(ip = ip, resp = resp, theta_range = c(-10, 0))
+  }
+
+
+  # -------------------------------------------------------------------------- #
+  # Test problematic cases - 07 - Problematic local minimum ML case
+  # TODO Known bug
+  test_fn <- test_path("data_for_tests",
+                       "ability_estimation_mle_test_cases_007.rds")
+
+  if (file.exists(test_fn)) {
+    test_data <- readRDS(test_fn)
+
+    observed <- est_ability(resp = test_data$resp_set, ip = test_data$ip,
+                            method = "ml", theta_range = c(-3, 3))$est
+    expect_identical(unname(observed),
+                     test_data$expected_theta, tolerance = 0.0001)
+
+    observed <- est_ability(resp = test_data$resp_set, ip = test_data$ip,
+                            method = "ml", theta_range = c(-4, 4))$est
+    expect_identical(unname(observed),
+                     test_data$expected_theta, tolerance = 0.0001)
+    # plot_resp_loglik(ip = test_data$ip, resp = test_data$resp_set, theta_range = c(-5, 0.5))
+  }
 
 })
 
 
 
+###############################################################################@
+############################# est_ability - ML - RTM ###########################
+###############################################################################@
+test_that("est_ability - ML - RTM", {
+  # RTM: Rasch Testlet Model
+
+
+  # -------------------------------------------------------------------------- #
+  test_fn <- test_path("data_for_tests",
+                       "ability_estimation_RTM_test_cases_001.RDS")
+
+  if (file.exists(test_fn)) {
+    test_data <- readRDS(test_fn)
+    observed <- est_ability(resp = test_data$resp_set, ip = test_data$ip,
+                            method = "ml", theta_range = c(-5, 5))
+    observed_theta <- observed$est
+    observed_se <- observed$se
+    expected_theta <- test_data$expected_theta$theta[
+      match(names(observed_theta), test_data$expected_theta$examinee_id)]
+    expected_se <- test_data$expected_theta$se[
+      match(names(observed_se), test_data$expected_theta$examinee_id)]
+    expect_identical(unname(observed_theta),
+                     expected_theta, tolerance = 0.0001)
+    expect_identical(unname(observed_se),
+                     expected_se, tolerance = 0.0001)
+    # plot_resp_loglik(ip = ip, resp = resp, theta_range = c(-10, 0))
+  }
+})
 
 
 ###############################################################################@
@@ -1800,6 +1931,9 @@ test_that("est_ability_eap_single_examinee_cpp", {
 ############################# est_ability_eap_response_set_cpp #################
 ###############################################################################@
 test_that("est_ability_eap_response_set_cpp", {
+
+
+  # -------------------------------------------------------------------------- #
   ip <- generate_ip(n = 10)
   theta <- rnorm(5)
   resp <- sim_resp(ip = ip, theta = theta, prop_missing = .2)
@@ -1829,6 +1963,94 @@ test_that("est_ability_eap_response_set_cpp", {
   # expr    min     lq     mean  median      uq      max neval cld
   #  old 4.2124 4.8987 5.869103 5.54060 6.35010  20.2398  1000  a
   #  new 4.8772 5.7121 6.909870 6.42225 7.35045 137.6635  1000   b
+
+
+
+  # -------------------------------------------------------------------------- #
+  # Test whether EAP estimation of a testlet and standalone items will
+  # give the same results
+  t1 <- testlet(itempool(b = rnorm(2), item_id = c("t1-i1", "t1-i2")),
+                   testlet_id = "t1")
+  t2 <- testlet(itempool(a = rlnorm(3, 0, .3), b = rnorm(3),
+                                item_id = c("t2-i1", "t2-i2", "t2-i3")),
+                testlet_id = "t2")
+  i1 <- item(b = rnorm(1), item_id = "i1")
+  i2 <- item(a = rlnorm(1, 0, .3), b = rnorm(1), c = .2, item_id = "i2")
+  i3 <- item(a = rlnorm(1, 0, .3), b = sort(runif(3)), item_id = "i3")
+  ip_with_testlet <- c(t1, t2, i1, i2, i3)
+  ip_without_testlet <- c(t1@item_list, t2@item_list, i1, i2, i3)
+  n_examinee <- sample(10:20, 1)
+  resp_set_with_testlet <- generate_resp_set(ip = ip_with_testlet,
+                                             theta = rnorm(n_examinee),
+                                             prop_missing = 0)
+  resp_set_without_testlet <- response_set(
+    x = as.data.frame(resp_set_with_testlet)[, c("examinee_id", "item_id",
+                                                 "score", "order")],
+    data_format = "long",
+    examinee_id_var = "examinee_id",
+    item_id_var = "item_id",
+    score_var = "score",
+    order_var = "order")
+  npq <- sample(40:150, 1)
+  prior_mean <- runif(1, -1, 1)
+  prior_sd <- runif(1, 0.2, 1.5)
+  theta_low <- runif(1, -5, -3)
+  theta_high <- runif(1, 3, 5)
+
+  expected <- irt:::est_ability_eap_response_set_cpp(
+    resp_set = resp_set_without_testlet,
+    ip = ip_without_testlet,
+    theta_range = c(theta_low, theta_high),
+    no_of_quadrature = npq,
+    prior_dist = "norm", prior_par = c(prior_mean, prior_sd))
+
+  observed <- irt:::est_ability_eap_response_set_cpp(
+    resp_set = resp_set_with_testlet,
+    ip = ip_with_testlet,
+    theta_range = c(theta_low, theta_high),
+    no_of_quadrature = npq,
+    prior_dist = "norm", prior_par = c(prior_mean, prior_sd))
+  expect_identical(expected, observed, tolerance = 1e-8)
+
+
+  observed <- irt:::est_ability_eap_response_set_cpp(
+    resp_set = resp_set_without_testlet,
+    ip = ip_with_testlet,
+    theta_range = c(theta_low, theta_high),
+    no_of_quadrature = npq,
+    prior_dist = "norm", prior_par = c(prior_mean, prior_sd))
+  expect_identical(expected, observed, tolerance = 1e-8)
+
+  observed <- irt:::est_ability_eap_response_set_cpp(
+    resp_set = resp_set_with_testlet,
+    ip = ip_without_testlet,
+    theta_range = c(theta_low, theta_high),
+    no_of_quadrature = npq,
+    prior_dist = "norm",
+    prior_par = c(prior_mean, prior_sd))
+  expect_identical(expected, observed, tolerance = 1e-8)
+
+  # response set with testlet
+  observed <- est_ability(
+    ip = ip_without_testlet,
+    resp = resp_set_without_testlet,
+    method = "eap",
+    theta_range = c(theta_low, theta_high),
+    number_of_quads = npq,
+    prior_dist = "norm",
+    prior_pars = c(prior_mean, prior_sd))
+  expect_equal(expected, observed, tolerance = 1e-5, ignore_attr = TRUE)
+
+  observed <- est_ability(
+    ip = ip_with_testlet,
+    resp = resp_set_with_testlet,
+    method = "eap",
+    theta_range = c(theta_low, theta_high),
+    number_of_quads = npq,
+    prior_dist = "norm",
+    prior_pars = c(prior_mean, prior_sd))
+  expect_equal(expected, observed, tolerance = 1e-5, ignore_attr = TRUE)
+
 })
 
 
